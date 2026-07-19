@@ -106,4 +106,34 @@ Fix 4:
 
 
 
-Fix 5: 
+Fix 5 Part A (No exploit file):
+  res.setHeader('Set-Cookie', `sid=${token}; Path=/`);
+
+  Was vulnerable because the cookie was missing protections, such as HTTPOnly and SameSite.
+  Without these protections, the session cookie is vulnerable to Javascript accessing the cookie through document.cookie and CSRF attacks if the browser attached
+      the cookie to certain cross-site requests.
+
+  To fix, we add HttpOnly and SameSite=Lax to the login and logout session cookies: 
+  
+      res.setHeader('Set-Cookie', 'sid=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax');
+      res.setHeader('Set-Cookie', `sid=${token}; Path=/; HttpOnly; SameSite=Lax`);
+
+  HttpOnly prevents client-side Javascript from accessing session cookies and SameSite=Lax limits the browser sending cokies during cross-site requests.
+  
+  This protects the session token from certain attacks, but does not protect against XSS or server-side session system attacks. 
+
+
+Fix 5 Part B (No exploit file): 
+  The application did not set a Content-Security Policy header on responses. Without this the browser had no restrictions that prevent injected scripts or event handlers
+      if an attack were successful. 
+  To fix, a middleware function was added near the top of the apps code so every response contains a CSP header: 
+  
+      app.use((req, res, next) => {
+      res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'");
+      next();
+      });
+
+  This tells the browser to only load scripts and styles from the app's own files and blocks inline JavaScript. This way, even if an attacker is able to inject HTML,
+  the browser itself has additional restrictions. 
+  
+  The CSP provides an added layer of defense, but cannot replace proper input validation and encoding. 
